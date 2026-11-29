@@ -503,7 +503,8 @@
       const visH = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
       let score = visW * visH;
       if (!score) continue;
-      if (!v.paused) score *= 3;
+      // Keep the attached video while it's merely paused, so pausing doesn't hand the overlay to another video.
+      if (!v.paused || (v === currentVideo && v.played.length)) score *= 3;
       if (v.readyState >= 2) score *= 1.5;
       if (v.muted && v.loop) score *= 0.2; // background / trailer loops
       if (score > bestScore) {
@@ -823,6 +824,7 @@
   let userHidden = false;
   let updateQueued = false;
   let lastPrimaryKey = '';
+  let lastPrim = null; // { v, t, text, top } of the last non-empty primary line
 
   function requestUpdate() {
     if (updateQueued) return;
@@ -847,7 +849,18 @@
     }
     const t = v.currentTime;
     const offset = (state && state.offset) || 0;
-    const prim = primaryLine(v, t);
+    let prim = primaryLine(v, t);
+    // Some players hide their own subtitle while paused. Keep the last line seen at this position so the
+    // second subtitle (and a translation of it) stays on screen; after a seek, fall back to the primary track.
+    if (prim.text) {
+      lastPrim = { v, t, text: prim.text, top: prim.top };
+    } else if (v.paused) {
+      if (lastPrim && lastPrim.v === v && Math.abs(lastPrim.t - t) < 0.3) {
+        prim = { text: lastPrim.text, top: lastPrim.top, source: 'held' };
+      } else if (primaryCues) {
+        prim = { text: VDS.cuesAt(primaryCues, t).map((c) => c.text).join('\n'), top: null, source: 'track' };
+      }
+    }
     let text = '';
 
     if (r.mode === 'track') {
