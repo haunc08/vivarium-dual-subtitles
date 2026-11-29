@@ -8,6 +8,7 @@
   --accent: #8bc34a;
   --accent-ink: #0b0b0c;
   --danger: #ff8a80;
+  --val-w: 186px; /* shared width of the value column (dropdowns, pill, key field) */
   color-scheme: dark;
 }
 
@@ -63,7 +64,7 @@ h2 { font-size: 13px; margin: 0; font-weight: 600; }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
 .row > label { color: var(--muted); flex: none; }
-.row select, .row input[type="range"] { flex: none; width: 205px; min-width: 0; }
+.row select, .row input[type="range"] { flex: none; width: var(--val-w); min-width: 0; }
 
 select, input[type="text"], input:not([type]), input[type="password"] {
   background: var(--card-2);
@@ -204,7 +205,7 @@ input[type="range"] { accent-color: var(--accent); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 205px;
+  max-width: 100%;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--card-2);
@@ -224,7 +225,7 @@ details.card > summary::after { margin-left: auto; }
 
 .inline { display: flex; gap: 6px; align-items: center; }
 .inline input { flex: 1; min-width: 0; }
-.inline.narrow { width: 205px; }
+.inline.narrow { width: var(--val-w); }
 .inline.narrow button { padding: 6px 8px; }
 
 button.wide { width: 100%; }
@@ -255,3 +256,6 @@ summary .mono { margin-left: auto; margin-right: 8px; font-weight: 400; }
 
 button.add { margin-top: 8px; color: var(--muted); border-style: dashed; }
 button.add:hover { color: var(--text); }
+
+/* Value column shared by the dropdowns and the "Using" pill, so their left edges line up. */
+.row .val { width: var(--val-w); display: flex; justify-content: flex-start; min-width: 0; }

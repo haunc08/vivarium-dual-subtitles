@@ -12,7 +12,7 @@ the site's own subtitle, plus a second line in another language.
   (`#EXT-X-MEDIA:TYPE=SUBTITLES`, segments joined automatically) and `<track>` / TextTrack data on the video.
 - **Machine translation fallback.** If there's no real subtitle in your language, it translates the line the
   site is showing as it appears, using Google Translate (no key needed) or Chrome's on-device Translator API.
-- **Download any track as .srt** from the Tracks list, e.g. to upload it as the main subtitle in vivarium's own
+- **Download any track as .srt** from the Subtitles list, e.g. to upload it as the main subtitle in vivarium's own
   player (any format is converted to SRT).
 - **Bring your own file.** Drag a `.srt` / `.vtt` / `.ass` file onto the video, or use *Load file…* in the popup.
 - **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs a free API key). The TMDB id, season and
@@ -71,9 +71,10 @@ What I learned about the site (from its public HTML/CSS):
 
 ### Which subtitle is shown
 
-The second line is chosen in this order (the popup shows which one is in use):
+The second line is chosen automatically, in this order (the popup's **Using** shows which one is in use):
 
-1. a track you picked under **Tracks** (or *Machine translation*, to force it);
+1. a subtitle you picked under **Subtitles** (or *Translation*, to force it). Your pick is reset whenever a new
+   subtitle in your language shows up;
 2. the newest real track in your second language (one already loaded first, then streams, then listed ones);
 3. otherwise, machine translation of the current subtitle.
 

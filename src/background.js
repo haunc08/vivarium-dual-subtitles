@@ -173,6 +173,7 @@ function scheduleBroadcast(tabId) {
 }
 
 async function addTracks(tabId, incoming) {
+  const settings = await VDS.getSettings();
   const changed = await withTab(tabId, async (st) => {
     let changed = false;
     for (const t of incoming) {
@@ -233,6 +234,8 @@ async function addTracks(tabId, incoming) {
       }
       st.tracks.push(rec);
       changed = true;
+      // The subtitle list changed: drop any manual pick so the best subtitle is chosen again.
+      if (rec.source === 'file' || VDS.sameLang(rec.lang, settings.secondaryLang)) st.secondaryId = null;
     }
     // Enforce limits: keep newest.
     if (st.tracks.length > MAX_TRACKS) {

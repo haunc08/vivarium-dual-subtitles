@@ -337,7 +337,7 @@
       })
       .catch((e) => {
       setTimeout(() => cuesCache.delete(id), 10000);
-      if (currentVideo) overlay.toast('Subtitle load failed: ' + e.message);
+      if (currentVideo) overlay.toast('Couldn\'t load subtitle: ' + e.message);
       return null;
     });
     cuesCache.set(id, p);
@@ -418,7 +418,7 @@
       batch.forEach((k, i) => translations.set(k, (out && out[i]) || ''));
     } catch (e) {
       failedUntil = Date.now() + 4000;
-      overlay.toast('Translation failed: ' + e.message);
+      overlay.toast('Translation unavailable: ' + e.message);
     } finally {
       batch.forEach((k) => pending.delete(k));
       requestUpdate();

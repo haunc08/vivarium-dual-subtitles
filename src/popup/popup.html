@@ -28,7 +28,7 @@
       </div>
       <div class="row">
         <span class="lbl">Using</span>
-        <span class="pill" id="method"><span class="dot"></span><span id="methodText">Waiting for the player</span></span>
+        <span class="val"><span class="pill" id="method"><span class="dot"></span><span id="methodText">Waiting for the player</span></span></span>
       </div>
     </section>
 
@@ -52,9 +52,9 @@
     </details>
 
     <details class="card" id="tracksCard">
-      <summary>Tracks <span class="count" id="trackCount"></span></summary>
+      <summary>Subtitles <span class="count" id="trackCount"></span></summary>
       <ul id="tracks" class="tracks"></ul>
-      <button type="button" id="loadFile" class="wide add">+ Load a subtitle file…</button>
+      <button type="button" id="loadFile" class="wide add">+ Load from file…</button>
       <input type="file" id="fileInput" accept=".srt,.vtt,.ass,.ssa,.ttml,.dfxp" hidden />
     </details>
 
@@ -67,7 +67,7 @@
         <button type="button" data-offset="0.25">+0.25</button>
         <button type="button" data-offset="1">+1s</button>
       </div>
-      <p class="hint" id="timingHint" hidden>Translations follow the player's own subtitle timing.</p>
+      <p class="hint" id="timingHint" hidden>Translation follows the player's timing.</p>
       <p class="hint" id="keysHint"><kbd data-mod>Alt</kbd> <kbd>[</kbd> <kbd>]</kbd> shift 0.25s (<kbd>Shift</kbd> for 1s) · <kbd data-mod>Alt</kbd> <kbd>\</kbd> reset · <kbd data-mod>Alt</kbd> <kbd>S</kbd> hide</p>
     </details>
 
@@ -109,10 +109,10 @@
     <details class="card">
       <summary>Advanced</summary>
       <div class="row">
-        <label for="translateProvider">Translator</label>
+        <label for="translateProvider">Translation</label>
         <select id="translateProvider">
-          <option value="google">Google Translate (online)</option>
-          <option value="chrome">Chrome on-device</option>
+          <option value="google">Google Translate</option>
+          <option value="chrome">Chrome (on-device)</option>
         </select>
       </div>
       <div class="row">
@@ -126,7 +126,7 @@
         <label for="embeddedPlayers">Embedded (iframe) players</label>
         <input type="checkbox" id="embeddedPlayers" />
       </div>
-      <p class="hint">Embedded players asks for access to all sites; it only activates inside vivarium.st.</p>
+      <p class="hint">Embedded players needs access to all sites, but only runs inside vivarium.st.</p>
     </details>
   </main>
 

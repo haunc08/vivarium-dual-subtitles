@@ -26,13 +26,14 @@
     }
   };
 
+  // One short name per source, used both in the "Using" pill and in the Subtitles list.
   const SOURCE_LABEL = {
-    captured: 'from page',
-    remote: 'listed by page',
-    hls: 'from stream',
-    texttrack: 'from player',
+    captured: 'Page',
+    remote: 'Page',
+    hls: 'Stream',
+    texttrack: 'Player',
     wyzie: 'Wyzie',
-    file: 'your file',
+    file: 'File',
   };
 
   // ?tab=<id> lets the popup be opened as a page for a specific tab (used by the e2e test).
@@ -185,10 +186,10 @@
     } else if (r.mode === 'track') {
       const t = state.tracks.find((x) => x.id === r.secondaryId);
       st = 'track';
-      label = 'Real subtitle' + (t && SOURCE_LABEL[t.source] ? ' · ' + SOURCE_LABEL[t.source] : '');
+      label = 'Subtitle' + (t && SOURCE_LABEL[t.source] ? ' · ' + SOURCE_LABEL[t.source] : '');
     } else if (r.mode === 'translate') {
       st = 'translate';
-      label = settings.translateProvider === 'chrome' ? 'Chrome on-device translator' : 'Google Translate';
+      label = 'Translation';
     }
     pill.dataset.state = st;
     text.textContent = label;
@@ -262,17 +263,16 @@
   function renderTracks() {
     const ul = $('tracks');
     ul.textContent = '';
+    // The checked row is always what's showing. It's picked automatically; choosing a row overrides it
+    // until the list changes again.
     const r = (state && state.resolved) || {};
-    const sel = (state && state.secondaryId) || '';
     const tracks = state ? state.tracks.filter(relevant).sort((a, b) => b.ts - a.ts) : [];
     $('trackCount').textContent = tracks.length ? '(' + tracks.length + ')' : '';
-    ul.append(trackItem('', 'Automatic', 'Best track, else translation', sel === '', []));
-    ul.append(trackItem('translate', 'Machine translation', 'Translate the subtitle shown by the site', sel === 'translate', r.mode === 'translate' ? [['on', true]] : []));
     for (const t of tracks) {
       const meta = [SOURCE_LABEL[t.source] || t.source, t.hasCues ? t.count + ' lines' : ''].filter(Boolean).join(' · ');
-      const tags = r.secondaryId === t.id ? [['on', true]] : [];
-      ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitles', meta, sel === t.id, tags, t));
+      ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitle', meta, r.mode === 'track' && r.secondaryId === t.id, [], t));
     }
+    ul.append(trackItem('translate', 'Translation', 'Translates the site\'s subtitle', r.mode === 'translate', []));
   }
 
   let lastTranslating = null;
