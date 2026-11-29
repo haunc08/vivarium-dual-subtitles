@@ -15,7 +15,7 @@ the site's own subtitle, plus a second line in another language.
 - **Download any track as .srt** from the Subtitles list, e.g. to upload it as the main subtitle in vivarium's own
   player (any format is converted to SRT).
 - **Bring your own file.** Drag a `.srt` / `.vtt` / `.ass` file onto the video, or use *Load file…* in the popup.
-- **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs a free API key). The TMDB id, season and
+- **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs an API key). The TMDB id, season and
   episode come from the page URL (`/s/<title>-<tmdbId>?s=1&e=2`), or the page's IMDb link; as a last resort the
   title is looked up on IMDb's public search. A new search replaces the previous results.
 - **Smart placement.** The second line sits just above the site's own subtitle, follows the player into

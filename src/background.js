@@ -415,7 +415,7 @@ async function rescanContext(tabId) {
 }
 
 // ---------------------------------------------------------------------------
-// Wyzie Subs (https://sub.wyzie.io) – needs a free API key
+// Wyzie Subs (https://sub.wyzie.io) – needs an API key
 // ---------------------------------------------------------------------------
 
 /** Replaces the previous Wyzie results of a tab with new ones. */

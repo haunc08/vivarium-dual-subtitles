@@ -38,7 +38,7 @@
 
   /** Returns { id, tracks } where tracks are ready for the background's track registry. */
   async function searchWyzie({ id, season, episode, language, key, title, type }) {
-    if (!key) throw new Error('Add your free Wyzie API key first.');
+    if (!key) throw new Error('Add your Wyzie API key first.');
     if (!id && title) id = await lookupImdbId(title, type).catch(() => '');
     if (!id) throw new Error('Missing TMDB or IMDb id.');
     const u = new URL('https://sub.wyzie.io/search');
