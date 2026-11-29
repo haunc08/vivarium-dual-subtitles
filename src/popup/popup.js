@@ -312,7 +312,7 @@
 
   /**
    * When the page or a search already offers tracks in the chosen language, Tracks comes first and
-   * is expanded; otherwise "Wyzie Subs" comes first and is expanded.
+   * is expanded; otherwise "Find subtitles" comes first and is expanded.
    */
   function arrangeSections() {
     const found = !!state && state.tracks.some((t) => t.source !== 'file' && VDS.sameLang(t.lang, settings.secondaryLang));

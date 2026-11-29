@@ -220,7 +220,7 @@ input[type="range"] { accent-color: var(--accent); }
 .pill[data-state="translate"] .dot { background: #64b5f6; }
 .pill[data-state="off"] .dot { background: #555; }
 
-summary .count { color: var(--muted); font-weight: 400; margin-left: 4px; }
+summary .count, summary .via { color: var(--muted); font-weight: 400; margin-left: 4px; }
 details.card > summary::after { margin-left: auto; }
 
 .inline { display: flex; gap: 6px; align-items: center; }
