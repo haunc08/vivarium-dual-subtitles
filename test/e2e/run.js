@@ -126,7 +126,7 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   let sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
   const extId = new URL(sw.url()).host;
   log('extension id', extId);
-  await sw.evaluate(() => chrome.storage.sync.set({ secondaryLang: 'vi', mode: 'auto' }));
+  await sw.evaluate(() => chrome.storage.sync.set({ secondaryLang: 'vi' }));
   const hookReady = await waitFor(() => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).some((s) => s.id === 'vds-hook')));
   check(hookReady, 'network hook content script registered');
 
@@ -176,22 +176,44 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   check(st.tracks.some((t) => t.source === 'captured' && t.lang === 'en' && t.hasCues), 'captured the site-loaded English VTT: ' + srcs.join(', '));
   check(st.tracks.some((t) => t.lang === 'vi' && t.hasCues), 'Vietnamese listed track was loaded');
 
-  // 2) Offset shortcut shifts the secondary.
-  await page.keyboard.press('Alt+BracketRight');
-  await page.keyboard.press('Alt+BracketRight');
-  st = await waitFor(async () => { const s = await readState(); return s.offset === 0.5 ? s : null; }, 3000);
-  check(st && st.offset === 0.5, 'Alt+] adjusts offset to +0.5s');
-  await page.keyboard.press('Alt+Backslash');
+  // Extension page used to send messages like the popup does.
+  const tabId1 = st.tabId;
+  const extPage = await ctx.newPage();
+  await extPage.goto(`chrome-extension://${extId}/src/popup/popup.html?tab=${tabId1}`);
+  const ext = (msg) => extPage.evaluate((m) => new Promise((res) => chrome.runtime.sendMessage(m, res)), msg);
+  await page.bringToFront();
 
-  // 3) Translation mode translates what the site shows in [data-cue].
-  await sw.evaluate(() => chrome.storage.sync.set({ mode: 'translate' }));
+  // 2) Offset buttons shift the secondary.
+  await ext({ type: 'vds:offset', delta: 0.25, tabId: tabId1 });
+  await ext({ type: 'vds:offset', delta: 0.25, tabId: tabId1 });
+  st = await waitFor(async () => { const s = await readState(); return s.offset === 0.5 ? s : null; }, 3000);
+  check(st && st.offset === 0.5, 'offset adjusts to +0.5s');
+  await ext({ type: 'vds:offset', reset: true, tabId: tabId1 });
+  await page.keyboard.press('Alt+BracketRight');
+  st = await waitFor(async () => { const s = await readState(); return s.offset === 0.25 ? s : null; }, 3000);
+  check(st && st.offset === 0.25, 'Alt+] shortcut shifts the second subtitle');
+  await page.keyboard.press('Alt+Backslash');
+  const altT = await page.evaluate(() => {
+    const e = new KeyboardEvent('keydown', { key: 't', code: 'KeyT', altKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  check(!altT, 'Alt+T is no longer intercepted');
+
+  // 3) Choosing "Machine translation" translates what the site shows in [data-cue].
+  await ext({ type: 'vds:select', secondaryId: 'translate', tabId: tabId1 });
   const tr = await waitFor(async () => { const t = await overlayText(page); return t && /^\[vi\] English line/.test(t) ? t : null; });
   check(!!tr, 'translate mode shows machine translation of the primary line: ' + JSON.stringify(tr));
   check(translateCalls > 0, 'translation requests went through the background (' + translateCalls + ' calls)');
   await page.screenshot({ path: path.join(OUT, '2-translate.png') });
 
+  // 3b) "mode" from older versions is ignored: Auto is always used.
+  await sw.evaluate(() => chrome.storage.sync.set({ mode: 'off' }));
+  await ext({ type: 'vds:select', secondaryId: null, tabId: tabId1 });
+  const stillAuto = await waitFor(async () => { const t = await overlayText(page); return t && /Dòng tiếng Việt/.test(t) ? t : null; });
+  check(!!stillAuto, 'stored legacy mode is ignored, Auto picks the Vietnamese track again');
+
   // 4) Drag & drop a local file onto the video.
-  await sw.evaluate(() => chrome.storage.sync.set({ mode: 'auto' }));
   const dropped = await page.evaluate(async () => {
     const srt = Array.from({ length: 20 }, (_, i) => `${i + 1}\n00:00:${String(i * 2).padStart(2, '0')},000 --> 00:00:${String(i * 2 + 1).padStart(2, '0')},800\nDropped ${i}`).join('\n\n');
     const dt = new DataTransfer();
@@ -240,12 +262,32 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await page.evaluate(() => { const v = document.getElementById('v'); v.pause(); v.currentTime = 12.5; });
   const seeked = await waitFor(async () => { const t = await overlayText(page); return t === 'Dropped 6' ? t : null; }, 5000);
   check(seeked === 'Dropped 6', 'after seeking to 12.5s the second subtitle is cue 6: ' + JSON.stringify(seeked));
-  await page.keyboard.press('Alt+Shift+BracketRight');
-  await page.keyboard.press('Alt+Shift+BracketRight');
+  await ext({ type: 'vds:offset', delta: 2, tabId: tabId1 });
   const delayed = await waitFor(async () => { const t = await overlayText(page); return t === 'Dropped 5' ? t : null; }, 5000);
   check(delayed === 'Dropped 5', 'offset +2s shows the cue from 2s earlier: ' + JSON.stringify(delayed));
-  await page.keyboard.press('Alt+Backslash');
+  await ext({ type: 'vds:offset', reset: true, tabId: tabId1 });
   await page.evaluate(() => document.getElementById('v').play());
+
+  // 4d) Wyzie search: results become tracks, and a new search replaces the previous results.
+  let wyzieRound = 0;
+  await ctx.route('https://sub.wyzie.io/**', (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/search') {
+      wyzieRound++;
+      const n = wyzieRound === 1 ? 3 : 1;
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(Array.from({ length: n }, (_, i) => ({
+        id: `r${wyzieRound}-${i}`, url: `https://sub.wyzie.io/c/r${wyzieRound}-${i}.srt`, format: 'srt', display: 'Vietnamese',
+        language: 'vi', media: `Release ${wyzieRound}.${i}`, isHearingImpaired: false })) ) });
+    }
+    return route.fulfill({ contentType: 'application/x-subrip', body: '1\n00:00:00,000 --> 00:00:30,000\nWyzie line' });
+  });
+  await sw.evaluate(() => chrome.storage.sync.set({ wyzieKey: 'test-key' }));
+  const w1 = await ext({ type: 'vds:wyzie', tabId: tabId1, id: '1418', season: '1', episode: '2', language: 'vi' });
+  const w2 = await ext({ type: 'vds:wyzie', tabId: tabId1, id: '1418', season: '1', episode: '2', language: 'vi' });
+  const wst = await readState();
+  const wy = wst.tracks.filter((t) => t.source === 'wyzie');
+  check(w1.ok && w1.value.count === 3 && w2.ok && w2.value.count === 1 && wy.length === 1 && /Release 2/.test(wy[0].label),
+    'second Wyzie search replaces the first results: ' + wy.map((t) => t.label).join(', '));
 
   // 5) HLS subtitle renditions: discovered from master playlist and joined from segments.
   const page2 = await ctx.newPage();
@@ -269,10 +311,18 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   const popup = await ctx.newPage();
   await popup.setViewportSize({ width: 360, height: 900 });
   await popup.goto(`chrome-extension://${extId}/src/popup/popup.html?tab=${st2}`);
-  await popup.waitForSelector('#tracks li');
+  await popup.waitForSelector('#tracks li', { state: 'attached' });
+  await popup.waitForTimeout(300);
+  check(!(await popup.$eval('#tracksCard', (d) => d.open)), 'Tracks section is collapsed by default');
+  check(!(await popup.$eval('#findCard', (d) => d.open)), 'Find subtitles is collapsed when the page already has a track in the language');
   const items = await popup.$$eval('#tracks li', (lis) => lis.map((l) => l.textContent.trim()));
   check(items.some((t) => /日本語/.test(t)), 'popup lists detected tracks: ' + items.length + ' items');
+  check(!items.some((t) => /English/.test(t)), 'popup hides tracks in other languages');
+  const width = await popup.evaluate(() => document.documentElement.scrollWidth);
+  check(width <= 360, 'popup does not grow wider than 360px (' + width + ')');
   await popup.screenshot({ path: path.join(OUT, '4-popup.png'), fullPage: true });
+  await popup.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await popup.screenshot({ path: path.join(OUT, '5-popup-open.png'), fullPage: true });
 
   // 7) Turning off "Detect page subtitles" removes the network hook entirely.
   await sw.evaluate(() => chrome.storage.sync.set({ captureNetwork: false }));

@@ -27,57 +27,55 @@
         <select id="secondaryLang"></select>
       </div>
       <div class="row">
-        <label for="mode">Source</label>
-        <select id="mode">
-          <option value="auto">Auto (track, else translate)</option>
-          <option value="track">Subtitle tracks only</option>
-          <option value="translate">Machine translation</option>
-          <option value="off">Off</option>
-        </select>
+        <span class="lbl">Using</span>
+        <span class="pill" id="method"><span class="dot"></span><span id="methodText">Waiting for the player</span></span>
       </div>
-      <div class="status" id="status">Open a title on vivarium.st and start playing.</div>
     </section>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Tracks on this page</h2>
-        <button class="link" id="loadFile" type="button">Load file…</button>
-        <input type="file" id="fileInput" accept=".srt,.vtt,.ass,.ssa,.ttml,.dfxp" hidden />
+    <details class="card" id="findCard">
+      <summary>Find subtitles</summary>
+      <div id="keyGate">
+        <label class="stack">Wyzie Subs API key
+          <span class="inline">
+            <input id="newKey" type="password" autocomplete="off" placeholder="Paste your free key" />
+            <button type="button" id="saveKey">Save</button>
+          </span>
+        </label>
+        <p class="hint">Needed to search online. <a href="https://sub.wyzie.io/redeem" target="_blank" rel="noopener">Get a free key</a></p>
       </div>
+      <div id="searchForm" hidden>
+        <div class="grid3">
+          <label>TMDB / IMDb id<input id="ctxId" placeholder="1418 or tt0898266" /></label>
+          <label>Season<input id="ctxSeason" inputmode="numeric" /></label>
+          <label>Episode<input id="ctxEpisode" inputmode="numeric" /></label>
+        </div>
+        <button type="button" id="wyzieSearch" class="primary">Search</button>
+      </div>
+      <div class="divider"><span>or</span></div>
+      <button type="button" id="loadFile" class="wide">Load a subtitle file…</button>
+      <input type="file" id="fileInput" accept=".srt,.vtt,.ass,.ssa,.ttml,.dfxp" hidden />
+    </details>
+
+    <details class="card" id="tracksCard">
+      <summary>Tracks <span class="count" id="trackCount"></span></summary>
       <ul id="tracks" class="tracks"></ul>
-      <p class="hint">Tracks are picked up automatically when the player loads subtitles. Tip: drag a subtitle file onto the video.</p>
-    </section>
+    </details>
 
-    <section class="card">
+    <section class="card" id="timingCard">
       <div class="card-head">
         <h2>Timing</h2>
         <span class="mono" id="offsetVal">0.00 s</span>
       </div>
-      <div class="btns">
+      <div class="btns" id="offsetBtns">
         <button type="button" data-offset="-1">−1s</button>
         <button type="button" data-offset="-0.25">−0.25</button>
         <button type="button" id="offsetReset">Reset</button>
         <button type="button" data-offset="0.25">+0.25</button>
         <button type="button" data-offset="1">+1s</button>
       </div>
-      <p class="hint">Shifts the second subtitle only. Shortcuts: <kbd>Alt</kbd>+<kbd>[</kbd> / <kbd>]</kbd> (hold <kbd>Shift</kbd> for 1s), <kbd>Alt</kbd>+<kbd>\</kbd> reset, <kbd>Alt</kbd>+<kbd>S</kbd> hide, <kbd>Alt</kbd>+<kbd>T</kbd> toggle translation.</p>
+      <p class="hint" id="timingHint" hidden>Translations follow the player's own subtitle timing.</p>
+      <p class="hint" id="keysHint"><kbd data-mod>Alt</kbd> <kbd>[</kbd> <kbd>]</kbd> shift 0.25s (<kbd>Shift</kbd> for 1s) · <kbd data-mod>Alt</kbd> <kbd>\</kbd> reset · <kbd data-mod>Alt</kbd> <kbd>S</kbd> hide</p>
     </section>
-
-    <details class="card">
-      <summary>Find subtitles online (Wyzie Subs)</summary>
-      <div class="grid3">
-        <label>TMDB / IMDb id<input id="ctxId" placeholder="e.g. 1399 or tt0944947" /></label>
-        <label>Season<input id="ctxSeason" inputmode="numeric" /></label>
-        <label>Episode<input id="ctxEpisode" inputmode="numeric" /></label>
-      </div>
-      <div class="row">
-        <button type="button" id="wyzieSearch" class="primary">Search in second language</button>
-      </div>
-      <label class="stack">Wyzie API key
-        <input id="wyzieKey" type="password" autocomplete="off" placeholder="free key from sub.wyzie.io/redeem" />
-      </label>
-      <p class="hint">The id is detected from the page when possible. Get a free key at <a href="https://sub.wyzie.io/redeem" target="_blank" rel="noopener">sub.wyzie.io/redeem</a>.</p>
-    </details>
 
     <details class="card">
       <summary>Appearance</summary>
@@ -120,8 +118,15 @@
         <label for="translateProvider">Translator</label>
         <select id="translateProvider">
           <option value="google">Google Translate (online)</option>
-          <option value="chrome">Chrome on-device (if available)</option>
+          <option value="chrome">Chrome on-device</option>
         </select>
+      </div>
+      <div class="row">
+        <label for="wyzieKey">Wyzie API key</label>
+        <span class="inline narrow">
+          <input id="wyzieKey" type="password" autocomplete="off" placeholder="not set" />
+          <button type="button" id="clearKey" title="Remove key">✕</button>
+        </span>
       </div>
       <div class="row">
         <label for="captureNetwork">Detect page subtitles</label>
@@ -131,8 +136,7 @@
         <label for="embeddedPlayers">Embedded (iframe) players</label>
         <input type="checkbox" id="embeddedPlayers" />
       </div>
-      <p class="hint">"Detect page subtitles" watches the player's network requests for subtitle files; it takes effect on the next page load.</p>
-      <p class="hint">Embedded players run on other domains inside vivarium.st. Enabling this asks for access to all sites, but the extension only activates inside frames embedded in vivarium.st.</p>
+      <p class="hint">Embedded players asks for access to all sites; it only activates inside vivarium.st.</p>
     </details>
   </main>
 

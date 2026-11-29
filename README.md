@@ -13,12 +13,13 @@ the site's own subtitle, plus a second line in another language.
 - **Machine translation fallback.** If there's no real subtitle in your language, it translates the line the
   site is showing as it appears, using Google Translate (no key needed) or Chrome's on-device Translator API.
 - **Bring your own file.** Drag a `.srt` / `.vtt` / `.ass` file onto the video, or use *Load file…* in the popup.
-- **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs a free API key). TMDB/IMDb id, season
-  and episode are filled in from the page when possible.
+- **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs a free API key). The TMDB id, season and
+  episode come from the page URL (`/s/<title>-<tmdbId>?s=1&e=2`), or the page's IMDb link; as a last resort the
+  title is looked up on IMDb's public search. A new search replaces the previous results.
 - **Smart placement.** The second line sits just above the site's own subtitle, follows the player into
   fullscreen, and falls back to a native text track when only the `<video>` element is fullscreen.
 - **Timing and style controls.** Offset the second line (±0.25 s / ±1 s), change position, size, color,
-  background and weight.
+  background and weight. Machine translations follow the player's own subtitle timing automatically.
 
 ### Keyboard shortcuts (while the player has focus)
 
@@ -27,7 +28,8 @@ the site's own subtitle, plus a second line in another language.
 | `Alt` + `[` / `Alt` + `]` | Second subtitle 0.25 s earlier / later (`Shift` for 1 s) |
 | `Alt` + `\` | Reset offset |
 | `Alt` + `S` | Hide / show the second subtitle |
-| `Alt` + `T` | Toggle machine translation |
+
+On macOS `Alt` is the `⌥ Option` key.
 
 ## Install
 
@@ -35,7 +37,8 @@ the site's own subtitle, plus a second line in another language.
    or just clone this repository.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the folder that
    contains `manifest.json`.
-3. Open a title on vivarium.st, click the extension icon and choose your **second language**.
+3. Open a title on vivarium.st, click the extension icon and choose your **second language** (it defaults to your
+   browser's preferred non-English language and remembers your choice).
 
 Works in Chrome, Edge, Brave and other Chromium browsers (version 111 or newer).
 
@@ -66,13 +69,11 @@ What I learned about the site (from its public HTML/CSS):
 
 ### Which subtitle is shown
 
-In **Auto** mode the second line is chosen in this order:
+The second line is chosen in this order (the popup shows which one is in use):
 
-1. a track you picked in the popup;
+1. a track you picked under **Tracks** (or *Machine translation*, to force it);
 2. the newest real track in your second language (one already loaded first, then streams, then listed ones);
 3. otherwise, machine translation of the current subtitle.
-
-*Real subtitle tracks only* never translates. *Machine translation* always translates.
 
 ### Permissions
 
@@ -83,6 +84,7 @@ In **Auto** mode the second line is chosen in this order:
 | `scripting` | register the network hook (so it can be switched off) and the optional embedded-player scripts |
 | `translate.googleapis.com` | machine translation |
 | `sub.wyzie.io` | optional online subtitle search |
+| `v3.sg.media-imdb.com` | find an IMDb id from the title when the page doesn't expose one |
 | `<all_urls>` *(optional)* | only requested if you enable embedded (iframe) players |
 
 The network hook only reads responses; it never changes requests. Turning off **Advanced → Detect page

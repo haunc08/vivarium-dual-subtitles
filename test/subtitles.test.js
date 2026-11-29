@@ -156,6 +156,10 @@ test('cuesAt handles overlap and gaps; indexAfter', () => {
 test('contextFromUrl extracts tmdb/imdb/season/episode', () => {
   assert.deepEqual(V.contextFromUrl('https://vivarium.st/watch/tv/1399/2/5'), { type: 'tv', tmdb: '1399', season: '2', episode: '5' });
   assert.deepEqual(V.contextFromUrl('https://vivarium.st/movie/550'), { type: 'movie', tmdb: '550' });
+  assert.deepEqual(V.contextFromUrl('https://vivarium.st/s/the-big-bang-theory-1418?w=1&s=1&e=2'), {
+    type: 'tv', tmdb: '1418', title: 'the big bang theory', season: '1', episode: '2',
+  });
+  assert.deepEqual(V.contextFromUrl('https://vivarium.st/m/blade-runner-2049-335984'), { type: 'movie', tmdb: '335984', title: 'blade runner 2049' });
   assert.deepEqual(V.contextFromUrl('https://vidsrc.example/embed/tv/1399/1/2'), { type: 'tv', tmdb: '1399', season: '1', episode: '2' });
   assert.deepEqual(V.contextFromUrl('https://sub.wyzie.io/search?id=tt0944947&season=1&episode=3'), { imdb: 'tt0944947', season: '1', episode: '3' });
   assert.deepEqual(V.contextFromUrl('https://api.themoviedb.org/3/tv/1399/season/1/episode/4?api_key=x'), { type: 'tv', tmdb: '1399', season: '1', episode: '4' });

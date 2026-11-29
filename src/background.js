@@ -345,9 +345,27 @@ async function loadTrackCues(tabId, trackId) {
 // Wyzie Subs (https://sub.wyzie.io) – needs a free API key
 // ---------------------------------------------------------------------------
 
-async function wyzieSearch(tabId, { id, season, episode, language }) {
+/** IMDb's public title suggestions: finds an id from a title when the page didn't expose one. */
+async function lookupImdbId(title, type) {
+  const q = String(title || '').trim().toLowerCase();
+  if (!q) return '';
+  const res = await fetch('https://v3.sg.media-imdb.com/suggestion/x/' + encodeURIComponent(q) + '.json', { credentials: 'omit' });
+  if (!res.ok) return '';
+  const data = await res.json().catch(() => null);
+  const list = ((data && data.d) || []).filter((x) => /^tt\d+$/.test(x.id || ''));
+  const wantTv = type === 'tv';
+  const typed = list.filter((x) => (wantTv ? /tvSeries|tvMiniSeries/.test(x.qid || '') : /movie|tvMovie/.test(x.qid || '')));
+  const best = (type ? typed : list)[0] || list[0];
+  return best ? best.id : '';
+}
+
+async function wyzieSearch(tabId, { id, season, episode, language, title, type }) {
   const settings = await VDS.getSettings();
-  if (!settings.wyzieKey) throw new Error('Add your free Wyzie API key in the extension options first.');
+  if (!settings.wyzieKey) throw new Error('Add your free Wyzie API key first.');
+  if (!id && title) {
+    id = await lookupImdbId(title, type).catch(() => '');
+    if (id) await withTab(tabId, async (st) => { st.context = Object.assign({}, st.context, { imdb: id }); });
+  }
   if (!id) throw new Error('Missing TMDB or IMDb id.');
   const u = new URL('https://sub.wyzie.io/search');
   u.searchParams.set('id', id);
@@ -372,8 +390,17 @@ async function wyzieSearch(tabId, { id, season, episode, language }) {
       source: 'wyzie',
       extra: { encoding: s.encoding || '', provider: s.source || '' },
     }));
+  // A new search replaces the results of the previous one.
+  await withTab(tabId, async (st) => {
+    const old = st.tracks.filter((t) => t.source === 'wyzie');
+    if (!old.length) return;
+    st.tracks = st.tracks.filter((t) => t.source !== 'wyzie');
+    if (old.some((t) => t.id === st.secondaryId)) st.secondaryId = null;
+    await dropCues(tabId, old.map((t) => t.id));
+  });
   await addTracks(tabId, tracks);
-  return tracks.length;
+  scheduleBroadcast(tabId);
+  return { count: tracks.length, id };
 }
 
 // ---------------------------------------------------------------------------

@@ -27,12 +27,12 @@
   };
 
   const SOURCE_LABEL = {
-    captured: 'page',
-    remote: 'listed',
-    hls: 'stream',
-    texttrack: 'player',
-    wyzie: 'wyzie',
-    file: 'file',
+    captured: 'from page',
+    remote: 'listed by page',
+    hls: 'from stream',
+    texttrack: 'from player',
+    wyzie: 'Wyzie',
+    file: 'your file',
   };
 
   // ?tab=<id> lets the popup be opened as a page for a specific tab (used by the e2e test).
@@ -43,6 +43,7 @@
   const tabId = Number.isFinite(forcedTab) ? forcedTab : tab && tab.id;
   let settings = await VDS.getSettings();
   let state = null;
+  let firstRender = true;
 
   function send(msg) {
     return new Promise((resolve, reject) => {
@@ -73,29 +74,37 @@
   allLangs
     .map((c) => [c, langName(c)])
     .sort((a, b) => a[1].localeCompare(b[1]))
-    .forEach(([c, n]) => langSel.add(new Option(n + ' (' + c + ')', c)));
+    .forEach(([c, n]) => langSel.add(new Option(n, c)));
 
-  const fields = ['enabled', 'secondaryLang', 'mode', 'position', 'fontScale', 'bgOpacity', 'color', 'bold', 'translateProvider', 'captureNetwork', 'wyzieKey'];
+  const fields = ['enabled', 'secondaryLang', 'position', 'fontScale', 'bgOpacity', 'color', 'bold', 'translateProvider', 'captureNetwork', 'wyzieKey'];
 
   function fillSettings() {
     for (const k of fields) {
       const el = $(k);
-      if (!el) continue;
+      if (!el || document.activeElement === el) continue;
       if (el.type === 'checkbox') el.checked = !!settings[k];
       else el.value = settings[k];
     }
     $('embeddedPlayers').checked = !!settings.embeddedPlayers;
     document.querySelectorAll('#swatches button').forEach((b) => b.classList.toggle('on', b.dataset.color === settings.color));
+    const hasKey = !!settings.wyzieKey;
+    $('keyGate').hidden = hasKey;
+    $('searchForm').hidden = !hasKey;
   }
   fillSettings();
+
+  // Show the modifier key the way the OS labels it (⌥ Option on macOS).
+  const isMac = /Mac/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+  if (isMac) document.querySelectorAll('kbd[data-mod]').forEach((k) => (k.textContent = '⌥ Option'));
 
   for (const k of fields) {
     const el = $(k);
     if (!el) continue;
-    const evt = el.type === 'range' || el.type === 'password' || el.tagName === 'INPUT' && !el.type.match(/checkbox|color/) ? 'input' : 'change';
-    el.addEventListener(evt, () => {
+    const live = el.type === 'range' || el.type === 'password';
+    el.addEventListener(live ? 'input' : 'change', () => {
       let v = el.type === 'checkbox' ? el.checked : el.value;
       if (el.type === 'range') v = parseFloat(v);
+      if (k === 'wyzieKey') v = String(v).trim();
       settings[k] = v;
       VDS.setSettings({ [k]: v });
       if (k === 'color') fillSettings();
@@ -109,6 +118,22 @@
       fillSettings();
     })
   );
+
+  $('saveKey').addEventListener('click', async () => {
+    const key = $('newKey').value.trim();
+    if (!key) return $('newKey').focus();
+    settings.wyzieKey = key;
+    await VDS.setSettings({ wyzieKey: key });
+    $('newKey').value = '';
+    fillSettings();
+    renderContext(true);
+  });
+  $('newKey').addEventListener('keydown', (e) => e.key === 'Enter' && $('saveKey').click());
+  $('clearKey').addEventListener('click', async () => {
+    settings.wyzieKey = '';
+    await VDS.setSettings({ wyzieKey: '' });
+    fillSettings();
+  });
 
   $('embeddedPlayers').addEventListener('change', async (e) => {
     if (e.target.checked) {
@@ -129,33 +154,34 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
     for (const k of Object.keys(changes)) settings[k] = changes[k].newValue;
+    fillSettings();
     refresh();
   });
 
-  // ---- tracks ----------------------------------------------------------------
+  // ---- state rendering ---------------------------------------------------------
 
-  function renderStatus() {
-    const el = $('status');
-    if (!settings.enabled) return (el.textContent = 'Turned off.');
-    if (!state) return (el.textContent = 'Open a title on vivarium.st and start playing.');
-    const r = state.resolved || {};
-    const lang = langName(settings.secondaryLang);
-    el.textContent = '';
-    const b = (t) => {
-      const x = document.createElement('b');
-      x.textContent = t;
-      return x;
-    };
-    if (r.mode === 'track') {
+  const relevant = (t) => t.source === 'file' || VDS.sameLang(t.lang, settings.secondaryLang);
+
+  function renderMethod() {
+    const pill = $('method');
+    const text = $('methodText');
+    const r = (state && state.resolved) || {};
+    let st = 'idle';
+    let label = 'Waiting for the player';
+    if (!settings.enabled) {
+      st = 'off';
+      label = 'Off';
+    } else if (r.mode === 'track') {
       const t = state.tracks.find((x) => x.id === r.secondaryId);
-      el.append('Showing ', b(t ? t.label : 'subtitle track'), ' as second subtitle.');
+      st = 'track';
+      label = 'Real subtitle' + (t && SOURCE_LABEL[t.source] ? ' · ' + SOURCE_LABEL[t.source] : '');
     } else if (r.mode === 'translate') {
-      el.append('Machine-translating the current subtitle into ', b(lang), '.');
-    } else if (settings.mode === 'track') {
-      el.append('No ', b(lang), ' track found yet. Pick one below, load a file, or search online.');
-    } else {
-      el.append('Second subtitle is off.');
+      st = 'translate';
+      label = 'Machine translation';
     }
+    pill.dataset.state = st;
+    text.textContent = label;
+    pill.title = label;
   }
 
   function trackItem(value, title, meta, checked, tags) {
@@ -181,7 +207,7 @@
       const s = document.createElement('span');
       s.className = 'tag' + (on ? ' on' : '');
       s.textContent = t;
-      tagWrap.append(s, ' ');
+      tagWrap.append(s);
     }
     label.append(input, text, tagWrap);
     li.append(label);
@@ -193,49 +219,54 @@
     ul.textContent = '';
     const r = (state && state.resolved) || {};
     const sel = (state && state.secondaryId) || '';
-    ul.append(
-      trackItem('', 'Automatic', 'Best ' + langName(settings.secondaryLang) + ' track, else translation', sel === '', [])
-    );
+    const tracks = state ? state.tracks.filter(relevant).sort((a, b) => b.ts - a.ts) : [];
+    $('trackCount').textContent = tracks.length ? '(' + tracks.length + ')' : '';
+    ul.append(trackItem('', 'Automatic', 'Best track, else translation', sel === '', []));
     ul.append(trackItem('translate', 'Machine translation', 'Translate the subtitle shown by the site', sel === 'translate', r.mode === 'translate' ? [['on', true]] : []));
-    const tracks = state ? [...state.tracks].sort((a, b) => b.ts - a.ts) : [];
+    for (const t of tracks) {
+      const meta = [SOURCE_LABEL[t.source] || t.source, t.hasCues ? t.count + ' lines' : ''].filter(Boolean).join(' · ');
+      const tags = r.secondaryId === t.id ? [['on', true]] : [];
+      ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitles', meta, sel === t.id, tags));
+    }
     if (!tracks.length) {
       const li = document.createElement('li');
       li.className = 'empty';
-      li.textContent = 'No subtitle tracks detected yet.';
+      li.textContent = 'No ' + langName(settings.secondaryLang) + ' tracks found yet.';
       ul.append(li);
     }
-    for (const t of tracks) {
-      const meta = [t.lang ? langName(t.lang) : 'unknown language', SOURCE_LABEL[t.source] || t.source, t.hasCues ? t.count + ' lines' : 'not loaded']
-        .filter(Boolean)
-        .join(' · ');
-      const tags = [];
-      if (r.secondaryId === t.id) tags.push(['2nd', true]);
-      if (r.primaryId === t.id) tags.push(['primary', false]);
-      ul.append(trackItem(t.id, t.label || 'Subtitles', meta, sel === t.id, tags));
-    }
   }
 
-  function renderOffset() {
-    const o = (state && state.offset) || 0;
-    $('offsetVal').textContent = (o > 0 ? '+' : '') + o.toFixed(2) + ' s';
+  function renderTiming() {
+    const r = (state && state.resolved) || {};
+    const translating = r.mode === 'translate';
+    $('timingCard').classList.toggle('disabled', translating);
+    $('timingHint').hidden = !translating;
+    $('keysHint').hidden = translating;
+    const o = translating ? 0 : (state && state.offset) || 0;
+    $('offsetVal').textContent = translating ? 'synced' : (o > 0 ? '+' : '') + o.toFixed(2) + ' s';
   }
 
-  function renderContext() {
+  function renderContext(force) {
     const c = (state && state.context) || {};
-    if (!$('ctxId').value) $('ctxId').value = c.tmdb || c.imdb || '';
-    if (!$('ctxSeason').value) $('ctxSeason').value = c.season || '';
-    if (!$('ctxEpisode').value) $('ctxEpisode').value = c.episode || '';
+    if (force || !$('ctxId').value) $('ctxId').value = c.tmdb || c.imdb || '';
+    if (force || !$('ctxSeason').value) $('ctxSeason').value = c.season || '';
+    if (force || !$('ctxEpisode').value) $('ctxEpisode').value = c.episode || '';
   }
 
   function render() {
-    renderStatus();
+    renderMethod();
     renderTracks();
-    renderOffset();
+    renderTiming();
     renderContext();
+    if (firstRender && state) {
+      firstRender = false;
+      // Open "Find subtitles" only when the page didn't offer a track in the chosen language.
+      $('findCard').open = !state.tracks.some((t) => t.source !== 'file' && VDS.sameLang(t.lang, settings.secondaryLang));
+    }
   }
 
   async function refresh() {
-    if (tabId == null) return;
+    if (tabId == null) return render();
     try {
       state = await send({ type: 'vds:get-state' });
     } catch (_) {
@@ -275,23 +306,32 @@
 
   $('wyzieSearch').addEventListener('click', async () => {
     const btn = $('wyzieSearch');
+    const c = (state && state.context) || {};
     btn.disabled = true;
     btn.textContent = 'Searching…';
     try {
-      const n = await send({
+      const res = await send({
         type: 'vds:wyzie',
         id: $('ctxId').value.trim(),
         season: $('ctxSeason').value.trim(),
         episode: $('ctxEpisode').value.trim(),
         language: settings.secondaryLang,
+        title: c.title || '',
+        type: c.type || '',
       });
-      notice(n ? 'Found ' + n + ' subtitle(s). The best one is used automatically, or pick one above.' : 'No subtitles found.', n ? 'ok' : '');
+      if (res.id && !$('ctxId').value) $('ctxId').value = res.id;
+      if (res.count) {
+        notice('Found ' + res.count + ' ' + langName(settings.secondaryLang) + ' subtitle(s).', 'ok');
+        $('tracksCard').open = true;
+      } else {
+        notice('No ' + langName(settings.secondaryLang) + ' subtitles found.');
+      }
       refresh();
     } catch (err) {
       notice(err.message, 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Search in second language';
+      btn.textContent = 'Search';
     }
   });
 

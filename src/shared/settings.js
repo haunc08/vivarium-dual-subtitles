@@ -2,31 +2,31 @@
 (function (root) {
   'use strict';
 
-  const uiLang = (() => {
+  // Default second language: the browser's preferred non-English language (most content is English),
+  // otherwise the browser language itself. Once the user picks one it's stored in sync storage.
+  const defaultLang = (() => {
     try {
-      const l = (root.navigator && root.navigator.language) || 'en';
-      const base = l.split('-')[0];
-      // An English UI most often wants a *second* language; default to Vietnamese otherwise the UI language.
-      return base === 'en' ? 'vi' : l.startsWith('zh') ? l : base;
+      const nav = root.navigator || {};
+      const list = (nav.languages && nav.languages.length ? nav.languages : [nav.language || 'en']).filter(Boolean);
+      const pick = list.find((l) => !/^en\b/i.test(l)) || list[0] || 'en';
+      return /^zh/i.test(pick) || /^pt-br$/i.test(pick) ? pick : pick.split('-')[0].toLowerCase();
     } catch (_) {
-      return 'vi';
+      return 'en';
     }
   })();
 
   const DEFAULTS = {
     enabled: true,
-    // 'auto'      : real subtitle in secondaryLang when available, otherwise machine translation
-    // 'track'     : only real subtitle tracks
-    // 'translate' : always machine-translate the primary subtitle
-    // 'off'
+    // Always 'auto': real subtitle in secondaryLang when available, otherwise machine translation.
+    // (A track or "Machine translation" can still be forced per tab from the Tracks list.)
     mode: 'auto',
-    secondaryLang: uiLang,
+    secondaryLang: defaultLang,
     translateProvider: 'google', // 'google' | 'chrome' (on-device Translator API, Chrome 138+)
     wyzieKey: '',
     position: 'above', // 'above' (above the site's subtitle) | 'top' | 'bottom'
     fontScale: 1,
     color: '#ffe066',
-    bgOpacity: 0.35,
+    bgOpacity: 0,
     bold: false,
     gap: 0.6, // em between the two subtitle lines in 'above' mode
     captureNetwork: true,
@@ -37,7 +37,7 @@
   async function getSettings() {
     try {
       const got = await chrome.storage.sync.get(DEFAULTS);
-      return Object.assign({}, DEFAULTS, got);
+      return Object.assign({}, DEFAULTS, got, { mode: 'auto' });
     } catch (_) {
       return Object.assign({}, DEFAULTS);
     }

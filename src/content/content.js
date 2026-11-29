@@ -266,6 +266,13 @@
       const ctx = VDS.contextFromUrl(f.src);
       if (ctx.tmdb || ctx.imdb) pushContext(ctx);
     }
+    // Title pages link to IMDb ("IMDb" tab). Only trust it when the page links to a single title.
+    const ids = new Set();
+    for (const a of document.querySelectorAll('a[href*="imdb.com/title/tt"]')) {
+      const m = a.href.match(/imdb\.com\/title\/(tt\d{6,9})/);
+      if (m) ids.add(m[1]);
+    }
+    if (ids.size === 1) pushContext({ imdb: [...ids][0] });
   }
 
   // ---------------------------------------------------------------------------
@@ -913,12 +920,6 @@
         case 'Backslash':
           send({ type: 'vds:offset', reset: true }).then(() => overlay.toast('Offset reset')).catch(() => {});
           break;
-        case 'KeyT': {
-          const next = settings.mode === 'translate' ? 'auto' : 'translate';
-          VDS.setSettings({ mode: next });
-          overlay.toast(next === 'translate' ? 'Mode: machine translation' : 'Mode: auto');
-          break;
-        }
         default:
           handled = false;
       }

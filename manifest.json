@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vivarium Dual Subtitles",
   "short_name": "Dual Subs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show two subtitles at once on vivarium.st: a second language track, a file, Wyzie Subs, or live machine translation.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -31,7 +31,8 @@
     "*://*.vivarium.st/*",
     "https://translate.googleapis.com/*",
     "https://sub.wyzie.io/*",
-    "https://sub.wyzie.ru/*"
+    "https://sub.wyzie.ru/*",
+    "https://v3.sg.media-imdb.com/*"
   ],
   "optional_host_permissions": [
     "<all_urls>"

@@ -528,6 +528,12 @@
       if (m[3]) ctx.season = ctx.season || m[3];
       if (m[4]) ctx.episode = ctx.episode || m[4];
     }
+    // vivarium.st style: /s/<slug>-<tmdbId> (series), /m/<slug>-<tmdbId> (movies)
+    if (!ctx.tmdb && (m = u.pathname.match(/^\/(s|m|t)\/([a-z0-9-]*?)-?(\d+)\/?$/i))) {
+      ctx.type = m[1].toLowerCase() === 'm' ? 'movie' : 'tv';
+      ctx.tmdb = m[3];
+      if (m[2]) ctx.title = m[2].replace(/-+/g, ' ').trim();
+    }
     if (!ctx.season && (m = u.pathname.match(/\/s(\d{1,2})e(\d{1,3})\b/i))) {
       ctx.season = m[1];
       ctx.episode = m[2];
