@@ -252,3 +252,6 @@ summary .mono { margin-left: auto; margin-right: 8px; font-weight: 400; }
 }
 .tracks .dl:hover { color: var(--text); background: #26262a; }
 .tracks .dl:disabled { opacity: .5; }
+
+button.add { margin-top: 8px; color: var(--muted); border-style: dashed; }
+button.add:hover { color: var(--text); }

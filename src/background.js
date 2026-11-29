@@ -2,7 +2,7 @@
  * Service worker: per-tab subtitle track registry, remote subtitle loading (CORS-free),
  * Wyzie Subs search, machine translation and optional embedded-player support.
  */
-importScripts('shared/subtitles.js', 'shared/settings.js');
+importScripts('shared/subtitles.js', 'shared/settings.js', 'shared/wyzie.js');
 
 const VDS = self.VDS;
 const MAX_TRACKS = 200;
@@ -415,61 +415,25 @@ async function rescanContext(tabId) {
 // Wyzie Subs (https://sub.wyzie.io) – needs a free API key
 // ---------------------------------------------------------------------------
 
-/** IMDb's public title suggestions: finds an id from a title when the page didn't expose one. */
-async function lookupImdbId(title, type) {
-  const q = String(title || '').trim().toLowerCase();
-  if (!q) return '';
-  const res = await fetch('https://v3.sg.media-imdb.com/suggestion/x/' + encodeURIComponent(q) + '.json', { credentials: 'omit' });
-  if (!res.ok) return '';
-  const data = await res.json().catch(() => null);
-  const list = ((data && data.d) || []).filter((x) => /^tt\d+$/.test(x.id || ''));
-  const wantTv = type === 'tv';
-  const typed = list.filter((x) => (wantTv ? /tvSeries|tvMiniSeries/.test(x.qid || '') : /movie|tvMovie/.test(x.qid || '')));
-  const best = (type ? typed : list)[0] || list[0];
-  return best ? best.id : '';
-}
-
-async function wyzieSearch(tabId, { id, season, episode, language, title, type }) {
-  const settings = await VDS.getSettings();
-  if (!settings.wyzieKey) throw new Error('Add your free Wyzie API key first.');
-  if (!id && title) {
-    id = await lookupImdbId(title, type).catch(() => '');
-    if (id) await withTab(tabId, async (st) => { st.context = Object.assign({}, st.context, { imdb: id }); });
-  }
-  if (!id) throw new Error('Missing TMDB or IMDb id.');
-  const u = new URL('https://sub.wyzie.io/search');
-  u.searchParams.set('id', id);
-  if (season) u.searchParams.set('season', season);
-  if (episode) u.searchParams.set('episode', episode);
-  if (language) u.searchParams.set('language', language.split('-')[0]);
-  u.searchParams.set('key', settings.wyzieKey);
-  const res = await fetch(u.href, { credentials: 'omit' });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((body && (body.message || body.error)) || 'Wyzie error ' + res.status);
-  const list = Array.isArray(body) ? body : (body && (body.subtitles || body.results || body.data)) || [];
-  const tracks = list
-    .filter((s) => s && s.url)
-    .slice(0, 60)
-    .map((s) => ({
-      url: s.url,
-      lang: s.language || language,
-      label: [s.display || s.language, s.release || s.media || s.fileName, s.isHearingImpaired ? 'SDH' : '']
-        .filter(Boolean)
-        .join(' · '),
-      format: (s.format || '').toLowerCase(),
-      source: 'wyzie',
-      extra: { encoding: s.encoding || '', provider: s.source || '' },
-    }));
-  // A new search replaces the results of the previous one.
+/** Replaces the previous Wyzie results of a tab with new ones. */
+async function setWyzieResults(tabId, tracks, imdb) {
   await withTab(tabId, async (st) => {
+    if (imdb && !st.context.tmdb && !st.context.imdb) st.context = Object.assign({}, st.context, { imdb });
     const old = st.tracks.filter((t) => t.source === 'wyzie');
     if (!old.length) return;
     st.tracks = st.tracks.filter((t) => t.source !== 'wyzie');
     if (old.some((t) => t.id === st.secondaryId)) st.secondaryId = null;
     await dropCues(tabId, old.map((t) => t.id));
   });
-  await addTracks(tabId, tracks);
+  await addTracks(tabId, tracks || []);
   scheduleBroadcast(tabId);
+  return { count: (tracks || []).length };
+}
+
+async function wyzieSearch(tabId, msg) {
+  const settings = await VDS.getSettings();
+  const { id, tracks } = await VDS.searchWyzie(Object.assign({}, msg, { key: settings.wyzieKey }));
+  await setWyzieResults(tabId, tracks, /^tt/.test(id) ? id : '');
   return { count: tracks.length, id };
 }
 
@@ -676,6 +640,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       );
     case 'vds:wyzie':
       return reply(wyzieSearch(tabId, msg));
+    case 'vds:wyzie-results':
+      return reply(setWyzieResults(tabId, msg.tracks, msg.imdb));
     case 'vds:translate':
       return reply(translateMany(msg.texts || [], msg.target, msg.source));
     case 'vds:sync-embed':

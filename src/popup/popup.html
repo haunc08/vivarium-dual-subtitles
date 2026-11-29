@@ -49,14 +49,13 @@
         </div>
         <button type="button" id="wyzieSearch" class="primary" disabled>Search</button>
       </div>
-      <div class="divider"><span>or</span></div>
-      <button type="button" id="loadFile" class="wide">Load a subtitle file…</button>
-      <input type="file" id="fileInput" accept=".srt,.vtt,.ass,.ssa,.ttml,.dfxp" hidden />
     </details>
 
     <details class="card" id="tracksCard">
       <summary>Tracks <span class="count" id="trackCount"></span></summary>
       <ul id="tracks" class="tracks"></ul>
+      <button type="button" id="loadFile" class="wide add">+ Load a subtitle file…</button>
+      <input type="file" id="fileInput" accept=".srt,.vtt,.ass,.ssa,.ttml,.dfxp" hidden />
     </details>
 
     <details class="card" id="timingCard" open>
@@ -133,6 +132,7 @@
 
   <script src="../shared/subtitles.js"></script>
   <script src="../shared/settings.js"></script>
+  <script src="../shared/wyzie.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

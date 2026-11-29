@@ -306,9 +306,22 @@
     updateButtons();
     if (firstRender && state) {
       firstRender = false;
-      // Open "Find subtitles" only when the page didn't offer a track in the chosen language.
-      $('findCard').open = !state.tracks.some((t) => t.source !== 'file' && VDS.sameLang(t.lang, settings.secondaryLang));
+      arrangeSections();
     }
+  }
+
+  /**
+   * When the page or a search already offers tracks in the chosen language, Tracks comes first and
+   * is expanded; otherwise "Find subtitles" comes first and is expanded.
+   */
+  function arrangeSections() {
+    const found = !!state && state.tracks.some((t) => t.source !== 'file' && VDS.sameLang(t.lang, settings.secondaryLang));
+    const find = $('findCard');
+    const tracks = $('tracksCard');
+    if (found) find.before(tracks);
+    else tracks.before(find);
+    tracks.open = found;
+    find.open = !found;
   }
 
   async function refresh() {
@@ -356,7 +369,8 @@
       const text = await f.text();
       const res = await send({ type: 'vds:add-file', name: f.name, text });
       notice('Loaded ' + f.name + ' (' + res.count + ' lines).', 'ok');
-      refresh();
+      await refresh();
+      $('tracksCard').open = true;
     } catch (err) {
       notice(err.message, 'error');
     }
@@ -370,19 +384,22 @@
     updateButtons();
     btn.textContent = 'Searching…';
     try {
-      const res = await send({
-        type: 'vds:wyzie',
+      // The search runs here in the popup: a slow search can't outlive the background worker this way.
+      const found = await VDS.searchWyzie({
         id: $('ctxId').value.trim(),
         season: $('ctxSeason').value.trim(),
         episode: $('ctxEpisode').value.trim(),
         language: settings.secondaryLang,
+        key: settings.wyzieKey,
         title: c.title || '',
         type: c.type || '',
       });
-      if (res.id && !$('ctxId').value) $('ctxId').value = res.id;
+      const res = await send({ type: 'vds:wyzie-results', tracks: found.tracks, imdb: /^tt/.test(found.id) ? found.id : '' });
+      if (found.id && !$('ctxId').value) $('ctxId').value = found.id;
       if (res.count) {
         notice('Found ' + res.count + ' ' + langName(settings.secondaryLang) + ' subtitle(s).', 'ok');
-        $('tracksCard').open = true;
+        await refresh();
+        arrangeSections();
       } else {
         notice('No ' + langName(settings.secondaryLang) + ' subtitles found.');
       }

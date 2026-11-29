@@ -278,8 +278,8 @@ async function waitFor(fn, timeout = 15000, every = 200) {
       wyzieRound++;
       const n = wyzieRound === 1 ? 3 : 1;
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(Array.from({ length: n }, (_, i) => ({
-        id: `r${wyzieRound}-${i}`, url: `https://sub.wyzie.io/c/r${wyzieRound}-${i}.srt`, format: 'srt', display: 'Vietnamese',
-        language: 'vi', media: `Release ${wyzieRound}.${i}`, isHearingImpaired: false })) ) });
+        id: `r${wyzieRound}-${i}`, url: `https://sub.wyzie.io/c/r${wyzieRound}-${i}.srt`, format: 'srt', display: 'Found',
+        language: u.searchParams.get('language') || 'vi', media: `Release ${wyzieRound}.${i}`, isHearingImpaired: false })) ) });
     }
     return route.fulfill({ contentType: 'application/x-subrip', body: '1\n00:00:00,000 --> 00:00:30,000\nWyzie line' });
   });
@@ -315,13 +315,17 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await popup.goto(`chrome-extension://${extId}/src/popup/popup.html?tab=${st2}`);
   await popup.waitForSelector('#tracks li', { state: 'attached' });
   await popup.waitForTimeout(300);
-  check(!(await popup.$eval('#tracksCard', (d) => d.open)), 'Tracks section is collapsed by default');
+  const order = await popup.evaluate(() => [...document.querySelectorAll('main > .card')].map((c) => c.id).filter(Boolean));
+  check(order.indexOf('tracksCard') < order.indexOf('findCard'), 'with page tracks, Tracks comes before Find subtitles: ' + order.join(' > '));
+  check(await popup.$eval('#tracksCard', (d) => d.open), 'with page tracks, Tracks is expanded');
+  check(await popup.$eval('#tracksCard', (d) => !!d.querySelector('#loadFile')), 'Load file lives in the Tracks section');
   check(await popup.$eval('#timingCard', (d) => d.open), 'Timing is expanded while a real track is used');
   await ext({ type: 'vds:select', secondaryId: 'translate', tabId: st2 });
   const timingClosed = await waitFor(() => popup.$eval('#timingCard', (d) => !d.open && /synced/.test(d.querySelector('summary').textContent)), 4000);
   check(timingClosed, 'Timing collapses (and shows "synced") while translating');
   await ext({ type: 'vds:select', secondaryId: null, tabId: st2 });
   check(!(await popup.$eval('#findCard', (d) => d.open)), 'Find subtitles is collapsed when the page already has a track in the language');
+  await popup.evaluate(() => { document.getElementById('tracksCard').open = false; });
   const items = await popup.$$eval('#tracks li', (lis) => lis.map((l) => l.textContent.trim()));
   check(items.some((t) => /日本語/.test(t)), 'popup lists detected tracks: ' + items.length + ' items');
   check(!items.some((t) => /English/.test(t)), 'popup hides tracks in other languages');
@@ -391,6 +395,23 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await fresh.fill('#ctxId', '1418');
   check(!(await fresh.$eval('#wyzieSearch', (b) => b.disabled)), 'Search is enabled once an id is filled');
   check((await fresh.$$('#captureNetwork')).length === 0, '"Detect page subtitles" control is gone');
+
+  // 7b) No tracks in the language: Find subtitles first; searching from the popup moves Tracks up and expands it.
+  await sw.evaluate(() => chrome.storage.sync.set({ secondaryLang: 'ko' }));
+  await fresh.reload();
+  await fresh.waitForTimeout(400);
+  const cardOrder = () => fresh.evaluate(() => [...document.querySelectorAll('main > .card')].map((c) => c.id).filter(Boolean));
+  let ord = await cardOrder();
+  check(ord.indexOf('findCard') < ord.indexOf('tracksCard') && (await fresh.$eval('#findCard', (d) => d.open)) && !(await fresh.$eval('#tracksCard', (d) => d.open)),
+    'without tracks in the language, Find subtitles comes first and is expanded: ' + ord.join(' > '));
+  await fresh.fill('#ctxId', '1418');
+  await fresh.click('#wyzieSearch');
+  await fresh.waitForSelector('#notice.ok', { timeout: 10000 });
+  ord = await cardOrder();
+  check(ord.indexOf('tracksCard') < ord.indexOf('findCard') && (await fresh.$eval('#tracksCard', (d) => d.open)),
+    'after a successful popup search, Tracks moves up and expands: ' + ord.join(' > ') + ' / ' + (await fresh.textContent('#notice')));
+  check((await fresh.$$eval('#tracks li', (l) => l.map((x) => x.textContent))).some((t) => /Release/.test(t)), 'search results are listed in Tracks');
+  await fresh.screenshot({ path: path.join(OUT, '7-popup-results.png'), fullPage: true });
   await fresh.evaluate(() => { document.getElementById('findCard').open = true; });
   await sw.evaluate(() => chrome.storage.sync.set({ wyzieKey: '' }));
   await fresh.waitForTimeout(200);
