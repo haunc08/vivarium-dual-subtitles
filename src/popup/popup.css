@@ -257,5 +257,8 @@ summary .mono { margin-left: auto; margin-right: 8px; font-weight: 400; }
 button.add { margin-top: 8px; color: var(--muted); border-style: dashed; }
 button.add:hover { color: var(--text); }
 
-/* Value column shared by the dropdowns and the "Using" pill, so their left edges line up. */
-.row .val { width: var(--val-w); display: flex; justify-content: flex-start; min-width: 0; }
+/* Value column shared by the dropdowns and the "Using" pill, so their right edges line up. */
+.row .val { width: var(--val-w); display: flex; justify-content: flex-end; min-width: 0; }
+/* Values sit at the right edge, next to the dropdown arrow, lining up with the Using pill. */
+.row select { text-align: right; text-align-last: right; }
+.row select option { text-align: left; }
