@@ -342,6 +342,42 @@ async function loadTrackCues(tabId, trackId) {
 }
 
 // ---------------------------------------------------------------------------
+// Context rescan: reads the tab directly (works even if the content script is gone,
+// e.g. after the extension was reloaded without reloading the page).
+// ---------------------------------------------------------------------------
+
+async function rescanContext(tabId) {
+  const [res] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => {
+      const imdb = new Set();
+      for (const a of document.querySelectorAll('a[href*="imdb.com/title/tt"]')) {
+        const m = a.href.match(/imdb\.com\/title\/(tt\d{6,9})/);
+        if (m) imdb.add(m[1]);
+      }
+      return {
+        href: location.href,
+        iframes: Array.from(document.querySelectorAll('iframe[src]'), (f) => f.src),
+        imdb: Array.from(imdb),
+      };
+    },
+  });
+  const r = res && res.result;
+  if (!r) return {};
+  const ctx = {};
+  for (const src of r.iframes) {
+    const c = VDS.contextFromUrl(src);
+    if (c.tmdb || c.imdb) Object.assign(ctx, c);
+  }
+  Object.assign(ctx, VDS.contextFromUrl(r.href)); // the page URL wins over embeds
+  if (r.imdb.length === 1) ctx.imdb = r.imdb[0];
+  await withTab(tabId, async (st) => {
+    st.context = Object.assign({}, st.context, ctx);
+  });
+  return ctx;
+}
+
+// ---------------------------------------------------------------------------
 // Wyzie Subs (https://sub.wyzie.io) – needs a free API key
 // ---------------------------------------------------------------------------
 
@@ -596,6 +632,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
           return { count: cues.length, id: rec && rec.id };
         })()
+      );
+    case 'vds:rescan':
+      return reply(
+        rescanContext(tabId)
+          .catch(() => ({}))
+          .then(() => Promise.all([getTab(tabId), VDS.getSettings()]))
+          .then(([st, s]) => publicState(st, s))
       );
     case 'vds:wyzie':
       return reply(wyzieSearch(tabId, msg));

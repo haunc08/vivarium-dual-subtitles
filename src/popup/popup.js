@@ -136,7 +136,8 @@
     await VDS.setSettings({ wyzieKey: key });
     $('newKey').value = '';
     fillSettings();
-    renderContext(true);
+    // The search form just appeared: rescan the page so id / season / episode are fresh.
+    await rescan(true);
   });
   $('newKey').addEventListener('keydown', (e) => e.key === 'Enter' && $('saveKey').click());
   $('clearKey').addEventListener('click', async () => {
@@ -286,6 +287,19 @@
     render();
   }
 
+  /** Re-reads id / season / episode from the tab. `force` overwrites what's in the fields. */
+  async function rescan(force) {
+    if (tabId == null) return;
+    try {
+      state = await send({ type: 'vds:rescan' });
+    } catch (_) {
+      return;
+    }
+    render();
+    if (force) renderContext(true);
+    updateButtons();
+  }
+
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === 'vds:state' && msg.tabId === tabId) {
       state = msg.state;
@@ -348,5 +362,5 @@
     }
   });
 
-  refresh();
+  refresh().then(() => rescan(false));
 })();

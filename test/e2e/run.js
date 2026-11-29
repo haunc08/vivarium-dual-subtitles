@@ -339,10 +339,45 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await fresh.fill('#newKey', 'abc');
   const after = await fresh.$eval('#saveKey', (b) => b.disabled);
   check(before && !after, 'Save key is disabled until a key is typed');
+  // Make the stored context stale, then check that saving the key rescans the page.
+  await sw.evaluate(async (tid) => {
+    const k = 'tab:' + tid;
+    const got = await chrome.storage.session.get(k);
+    got[k].context = { tmdb: '999', season: '9' };
+    await chrome.storage.session.set(got);
+  }, st2);
+  await page2.evaluate(() => {
+    history.replaceState(null, '', '/s/the-big-bang-theory-1418?hls=1&w=1&s=1&e=2');
+    const a = document.createElement('a');
+    a.href = 'https://www.imdb.com/title/tt0898266/';
+    a.textContent = 'IMDb';
+    document.body.appendChild(a);
+  });
+  await page2.waitForTimeout(1500); // let the content script notice the new URL first
   await fresh.click('#saveKey');
   await fresh.waitForSelector('#searchForm:not([hidden])');
+  const filled = await waitFor(() => fresh.evaluate(() => {
+    const v = (id) => document.getElementById(id).value;
+    return v('ctxId') === '1418' && v('ctxSeason') === '1' && v('ctxEpisode') === '2' ? [v('ctxId'), v('ctxSeason'), v('ctxEpisode')] : null;
+  }), 5000);
+  check(!!filled, 'saving the key rescans the page and fills id/season/episode: ' + JSON.stringify(filled));
+  const ctxNow = (await sw.evaluate(async (tid) => (await chrome.storage.session.get('tab:' + tid))['tab:' + tid].context, st2));
+  check(ctxNow.imdb === 'tt0898266', 'rescan also picks up the IMDb id from the page link: ' + ctxNow.imdb);
   await fresh.fill('#ctxId', '');
-  check(await fresh.$eval('#wyzieSearch', (b) => b.disabled), 'Search is disabled without an id');
+  check(!(await fresh.$eval('#wyzieSearch', (b) => b.disabled)), 'Search stays enabled without an id when the title is known (IMDb lookup)');
+  await sw.evaluate(async (tid) => {
+    const k = 'tab:' + tid;
+    const got = await chrome.storage.session.get(k);
+    got[k].context = {};
+    await chrome.storage.session.set(got);
+  }, st2);
+  await page2.evaluate(() => { history.replaceState(null, '', '/?hls=1'); document.querySelectorAll('a[href*=imdb]').forEach((x) => x.remove()); });
+  await page2.waitForTimeout(1500);
+  await fresh.reload();
+  await fresh.evaluate(() => { document.getElementById('findCard').open = true; });
+  await fresh.fill('#ctxId', '');
+  await fresh.waitForTimeout(300);
+  check(await fresh.$eval('#wyzieSearch', (b) => b.disabled), 'Search is disabled without an id or title');
   await fresh.fill('#ctxId', '1418');
   check(!(await fresh.$eval('#wyzieSearch', (b) => b.disabled)), 'Search is enabled once an id is filled');
   check((await fresh.$$('#captureNetwork')).length === 0, '"Detect page subtitles" control is gone');
