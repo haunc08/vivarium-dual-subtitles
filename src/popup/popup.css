@@ -155,8 +155,8 @@ kbd {
 .tracks .empty { color: var(--muted); padding: 6px 2px; }
 
 .grid3 { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-.grid3 label, label.stack { display: grid; gap: 4px; color: var(--muted); font-size: 11.5px; }
-label.stack { margin-bottom: 8px; }
+.grid3 label { display: grid; gap: 4px; color: var(--muted); font-size: 11.5px; }
+#newKey { margin-bottom: 8px; }
 #keyGate .hint { text-align: center; }
 
 .swatches { display: flex; align-items: center; gap: 6px; }
@@ -220,7 +220,7 @@ input[type="range"] { accent-color: var(--accent); }
 .pill[data-state="translate"] .dot { background: #64b5f6; }
 .pill[data-state="off"] .dot { background: #555; }
 
-summary .count { color: var(--muted); font-weight: 400; margin-left: 4px; }
+summary .count, summary .via { color: var(--muted); font-weight: 400; margin-left: 4px; }
 details.card > summary::after { margin-left: auto; }
 
 .inline { display: flex; gap: 6px; align-items: center; }
