@@ -111,6 +111,8 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   const ctx = await chromium.launchPersistentContext(path.join(OUT, 'profile'), {
     channel: 'chromium',
     headless: true,
+    // Non-ASCII download names need a UTF-8 locale (bare containers often have none).
+    env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }),
     viewport: { width: 1100, height: 640 },
     args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--autoplay-policy=no-user-gesture-required'],
   });
@@ -323,6 +325,14 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   const items = await popup.$$eval('#tracks li', (lis) => lis.map((l) => l.textContent.trim()));
   check(items.some((t) => /日本語/.test(t)), 'popup lists detected tracks: ' + items.length + ' items');
   check(!items.some((t) => /English/.test(t)), 'popup hides tracks in other languages');
+  await popup.evaluate(() => { document.getElementById('tracksCard').open = true; });
+  const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#tracks .dl')]);
+  const dlPath = path.join(OUT, 'dl.srt');
+  await download.saveAs(dlPath);
+  const dlText = fs.readFileSync(dlPath, 'utf8');
+  check(/\.ja\.srt$/.test(download.suggestedFilename()) && /^1\n00:00:10,000 --> 00:00:11,800\n日本語の行 0\n\n2\n/.test(dlText),
+    'download button saves the track as .srt: ' + download.suggestedFilename());
+  await popup.evaluate(() => { document.getElementById('tracksCard').open = false; });
   const width = await popup.evaluate(() => document.documentElement.scrollWidth);
   check(width <= 360, 'popup does not grow wider than 360px (' + width + ')');
   await popup.screenshot({ path: path.join(OUT, '4-popup.png'), fullPage: true });

@@ -298,15 +298,48 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-async function loadHlsSubtitle(url) {
-  const playlist = await fetchText(url);
+/** Fetches a URL from inside the tab's page, with the same access the site's own player has. */
+async function fetchTextViaTab(tabId, url) {
+  const [res] = await chrome.scripting.executeScript({
+    target: { tabId },
+    world: 'MAIN',
+    args: [url],
+    func: async (u) => {
+      try {
+        const r = await fetch(u, { credentials: 'same-origin' });
+        if (!r.ok) return { error: 'HTTP ' + r.status };
+        return { text: await r.text() };
+      } catch (e) {
+        return { error: String((e && e.message) || e) };
+      }
+    },
+  });
+  const out = res && res.result;
+  if (!out || out.error) throw new Error((out && out.error) || 'Could not fetch ' + url);
+  return out.text;
+}
+
+/** Direct fetch first; if the host blocks the extension (CORS / no permission), fetch through the tab. */
+function tabFetcher(tabId, encodingHint) {
+  return async (url) => {
+    try {
+      return await fetchText(url, encodingHint);
+    } catch (e) {
+      if (tabId == null) throw e;
+      return fetchTextViaTab(tabId, url);
+    }
+  };
+}
+
+async function loadHlsSubtitle(url, get = fetchText) {
+  const playlist = await get(url);
   const segments = VDS.parseHlsSegments(playlist, url);
   if (!segments.length) return [];
   if (segments.length === 1) {
-    const t = await fetchText(segments[0]);
+    const t = await get(segments[0]);
     return VDS.parseSubtitle(t) || [];
   }
-  const texts = await mapLimit(segments.slice(0, 2000), 6, (u) => fetchText(u));
+  const texts = await mapLimit(segments.slice(0, 2000), 6, (u) => get(u));
   return VDS.joinVttSegments(texts);
 }
 
@@ -318,12 +351,13 @@ async function loadTrackCues(tabId, trackId) {
   if (!t) throw new Error('Unknown track');
   if (!t.url) throw new Error('Track has no URL');
   let cues;
+  const get = tabFetcher(tabId, t.extra && t.extra.encoding);
   if (t.source === 'hls') {
-    cues = await loadHlsSubtitle(t.url);
+    cues = await loadHlsSubtitle(t.url, get);
   } else {
-    const text = await fetchText(t.url, t.extra && t.extra.encoding);
+    const text = await get(t.url);
     if (VDS.detectFormat(text) === 'm3u8') {
-      cues = await loadHlsSubtitle(t.url);
+      cues = await loadHlsSubtitle(t.url, get);
     } else {
       cues = VDS.parseSubtitle(text, t.format) || [];
     }

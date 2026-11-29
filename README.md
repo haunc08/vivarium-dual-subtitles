@@ -12,6 +12,8 @@ the site's own subtitle, plus a second line in another language.
   (`#EXT-X-MEDIA:TYPE=SUBTITLES`, segments joined automatically) and `<track>` / TextTrack data on the video.
 - **Machine translation fallback.** If there's no real subtitle in your language, it translates the line the
   site is showing as it appears, using Google Translate (no key needed) or Chrome's on-device Translator API.
+- **Download any track as .srt** from the Tracks list, e.g. to upload it as the main subtitle in vivarium's own
+  player (any format is converted to SRT).
 - **Bring your own file.** Drag a `.srt` / `.vtt` / `.ass` file onto the video, or use *Load file…* in the popup.
 - **Find subtitles online** with [Wyzie Subs](https://sub.wyzie.io) (needs a free API key). The TMDB id, season and
   episode come from the page URL (`/s/<title>-<tmdbId>?s=1&e=2`), or the page's IMDb link; as a last resort the

@@ -166,6 +166,19 @@ test('contextFromUrl extracts tmdb/imdb/season/episode', () => {
   assert.deepEqual(V.contextFromUrl('https://x.example/play?tmdb=603&s=1&e=2'), { tmdb: '603', season: '1', episode: '2' });
 });
 
+test('toSrt round-trips and subtitleFileName is filesystem-safe', () => {
+  const cues = [
+    { start: 1.5, end: 3.25, text: 'Hello\nworld' },
+    { start: 3661.001, end: 3662, text: 'Hour mark' },
+  ];
+  const srt = V.toSrt(cues);
+  assert.equal(srt, '1\n00:00:01,500 --> 00:00:03,250\nHello\nworld\n\n2\n01:01:01,001 --> 01:01:02,000\nHour mark\n');
+  assert.deepEqual(V.parseSrt(srt), cues.map((c) => ({ ...c, start: Math.round(c.start * 1000) / 1000 })));
+  assert.equal(V.subtitleFileName('Vietnamese · The.Office.S01E02: "Diversity"', 'vi'), 'Vietnamese - The.Office.S01E02 Diversity.vi.srt');
+  assert.equal(V.subtitleFileName('movie.vi.srt', 'vi'), 'movie.vi.srt');
+  assert.equal(V.subtitleFileName('', ''), 'subtitles.srt');
+});
+
 test('parseSubtitle returns null for non-subtitles', () => {
   assert.equal(V.parseSubtitle('hello world'), null);
   assert.equal(V.parseSubtitle(''), null);

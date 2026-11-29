@@ -481,6 +481,41 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Export
+  // ---------------------------------------------------------------------------
+
+  function srtTime(sec) {
+    const ms = Math.max(0, Math.round(sec * 1000));
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    const pad = (n, w) => String(n).padStart(w, '0');
+    return pad(h, 2) + ':' + pad(m, 2) + ':' + pad(s, 2) + ',' + pad(ms % 1000, 3);
+  }
+
+  /** Serialises cues as SubRip (.srt), the format players accept most widely. */
+  function toSrt(cues) {
+    return (cues || [])
+      .filter((c) => c && c.text)
+      .map((c, i) => i + 1 + '\n' + srtTime(c.start) + ' --> ' + srtTime(c.end) + '\n' + c.text)
+      .join('\n\n') + '\n';
+  }
+
+  /** File name for a downloaded track: "<label>.<lang>.srt", without characters filesystems reject. */
+  function subtitleFileName(label, lang) {
+    let base = String(label || 'subtitles')
+      .replace(/\.(srt|vtt|ass|ssa|ttml|dfxp|txt)$/i, '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+      .replace(/\s*·\s*/g, ' - ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120) || 'subtitles';
+    const code = normalizeLang(lang);
+    if (code && !new RegExp('[._ -]' + code.replace('-', '[-_]?') + '$', 'i').test(base)) base += '.' + code;
+    return base + '.srt';
+  }
+
+  // ---------------------------------------------------------------------------
   // Context (TMDB / IMDb / season / episode) sniffing from URLs.
   // ---------------------------------------------------------------------------
 
@@ -562,6 +597,8 @@
     indexAfter,
     normalizeForMatch,
     contextFromUrl,
+    toSrt,
+    subtitleFileName,
     resolveUrl,
   };
 });

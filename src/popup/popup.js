@@ -195,7 +195,26 @@
     pill.title = label;
   }
 
-  function trackItem(value, title, meta, checked, tags) {
+  async function downloadTrack(t, btn) {
+    btn.disabled = true;
+    try {
+      const cues = await send({ type: 'vds:get-cues', trackId: t.id });
+      const blob = new Blob([VDS.toSrt(cues)], { type: 'application/x-subrip;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = VDS.subtitleFileName(t.label, t.lang);
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (e) {
+      notice('Download failed: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function trackItem(value, title, meta, checked, tags, track) {
     const li = document.createElement('li');
     const label = document.createElement('label');
     const input = document.createElement('input');
@@ -220,6 +239,21 @@
       s.textContent = t;
       tagWrap.append(s);
     }
+    if (track) {
+      const dl = document.createElement('button');
+      dl.type = 'button';
+      dl.className = 'dl';
+      dl.title = 'Download .srt (e.g. to upload in the player)';
+      dl.setAttribute('aria-label', 'Download ' + title + ' as .srt');
+      dl.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      dl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        downloadTrack(track, dl);
+      });
+      tagWrap.append(dl);
+    }
+    tagWrap.className = 'end';
     label.append(input, text, tagWrap);
     li.append(label);
     return li;
@@ -237,7 +271,7 @@
     for (const t of tracks) {
       const meta = [SOURCE_LABEL[t.source] || t.source, t.hasCues ? t.count + ' lines' : ''].filter(Boolean).join(' · ');
       const tags = r.secondaryId === t.id ? [['on', true]] : [];
-      ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitles', meta, sel === t.id, tags));
+      ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitles', meta, sel === t.id, tags, t));
     }
   }
 

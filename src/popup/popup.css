@@ -237,3 +237,18 @@ button.wide { width: 100%; }
 
 summary .mono { margin-left: auto; margin-right: 8px; font-weight: 400; }
 #timingCard > summary::after { margin-left: 0; }
+
+.tracks .end { display: inline-flex; align-items: center; gap: 6px; }
+.tracks .dl {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.tracks .dl:hover { color: var(--text); background: #26262a; }
+.tracks .dl:disabled { opacity: .5; }
