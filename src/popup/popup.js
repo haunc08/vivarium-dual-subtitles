@@ -44,6 +44,7 @@
   let settings = await VDS.getSettings();
   let state = null;
   let firstRender = true;
+  let searching = false;
 
   function send(msg) {
     return new Promise((resolve, reject) => {
@@ -76,7 +77,7 @@
     .sort((a, b) => a[1].localeCompare(b[1]))
     .forEach(([c, n]) => langSel.add(new Option(n, c)));
 
-  const fields = ['enabled', 'secondaryLang', 'position', 'fontScale', 'bgOpacity', 'color', 'bold', 'translateProvider', 'captureNetwork', 'wyzieKey'];
+  const fields = ['enabled', 'secondaryLang', 'position', 'fontScale', 'bgOpacity', 'color', 'bold', 'translateProvider', 'wyzieKey'];
 
   function fillSettings() {
     for (const k of fields) {
@@ -90,7 +91,16 @@
     const hasKey = !!settings.wyzieKey;
     $('keyGate').hidden = hasKey;
     $('searchForm').hidden = !hasKey;
+    updateButtons();
   }
+
+  // Buttons stay disabled until what they need is filled in.
+  function updateButtons() {
+    $('saveKey').disabled = !$('newKey').value.trim();
+    const c = (state && state.context) || {};
+    $('wyzieSearch').disabled = searching || !($('ctxId').value.trim() || c.title);
+  }
+  ['newKey', 'ctxId', 'ctxSeason', 'ctxEpisode'].forEach((id) => $(id).addEventListener('input', updateButtons));
   fillSettings();
 
   // Show the modifier key the way the OS labels it (⌥ Option on macOS).
@@ -177,7 +187,7 @@
       label = 'Real subtitle' + (t && SOURCE_LABEL[t.source] ? ' · ' + SOURCE_LABEL[t.source] : '');
     } else if (r.mode === 'translate') {
       st = 'translate';
-      label = 'Machine translation';
+      label = settings.translateProvider === 'chrome' ? 'Chrome on-device translator' : 'Google Translate';
     }
     pill.dataset.state = st;
     text.textContent = label;
@@ -228,12 +238,6 @@
       const tags = r.secondaryId === t.id ? [['on', true]] : [];
       ul.append(trackItem(t.id, t.label || langName(t.lang) || 'Subtitles', meta, sel === t.id, tags));
     }
-    if (!tracks.length) {
-      const li = document.createElement('li');
-      li.className = 'empty';
-      li.textContent = 'No ' + langName(settings.secondaryLang) + ' tracks found yet.';
-      ul.append(li);
-    }
   }
 
   function renderTiming() {
@@ -258,6 +262,7 @@
     renderTracks();
     renderTiming();
     renderContext();
+    updateButtons();
     if (firstRender && state) {
       firstRender = false;
       // Open "Find subtitles" only when the page didn't offer a track in the chosen language.
@@ -307,7 +312,8 @@
   $('wyzieSearch').addEventListener('click', async () => {
     const btn = $('wyzieSearch');
     const c = (state && state.context) || {};
-    btn.disabled = true;
+    searching = true;
+    updateButtons();
     btn.textContent = 'Searching…';
     try {
       const res = await send({
@@ -330,8 +336,9 @@
     } catch (err) {
       notice(err.message, 'error');
     } finally {
-      btn.disabled = false;
+      searching = false;
       btn.textContent = 'Search';
+      updateButtons();
     }
   });
 

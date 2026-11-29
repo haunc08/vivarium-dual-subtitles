@@ -324,10 +324,27 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await popup.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
   await popup.screenshot({ path: path.join(OUT, '5-popup-open.png'), fullPage: true });
 
-  // 7) Turning off "Detect page subtitles" removes the network hook entirely.
-  await sw.evaluate(() => chrome.storage.sync.set({ captureNetwork: false }));
-  const unhooked = await waitFor(() => sw.evaluate(async () => !(await chrome.scripting.getRegisteredContentScripts()).some((s) => s.id === 'vds-hook')), 5000);
-  check(unhooked, 'disabling page-subtitle detection unregisters the network hook');
+  // 7) Popup buttons are disabled until inputs are filled.
+  await sw.evaluate(() => chrome.storage.sync.set({ wyzieKey: '' }));
+  const fresh = await ctx.newPage();
+  await fresh.goto(`chrome-extension://${extId}/src/popup/popup.html?tab=${st2}`);
+  await fresh.waitForTimeout(300);
+  await fresh.evaluate(() => { document.getElementById('findCard').open = true; });
+  const before = await fresh.$eval('#saveKey', (b) => b.disabled);
+  await fresh.fill('#newKey', 'abc');
+  const after = await fresh.$eval('#saveKey', (b) => b.disabled);
+  check(before && !after, 'Save key is disabled until a key is typed');
+  await fresh.click('#saveKey');
+  await fresh.waitForSelector('#searchForm:not([hidden])');
+  await fresh.fill('#ctxId', '');
+  check(await fresh.$eval('#wyzieSearch', (b) => b.disabled), 'Search is disabled without an id');
+  await fresh.fill('#ctxId', '1418');
+  check(!(await fresh.$eval('#wyzieSearch', (b) => b.disabled)), 'Search is enabled once an id is filled');
+  check((await fresh.$$('#captureNetwork')).length === 0, '"Detect page subtitles" control is gone');
+  await fresh.evaluate(() => { document.getElementById('findCard').open = true; });
+  await sw.evaluate(() => chrome.storage.sync.set({ wyzieKey: '' }));
+  await fresh.waitForTimeout(200);
+  await fresh.screenshot({ path: path.join(OUT, '6-popup-key.png'), fullPage: true });
 
   await ctx.close();
   server.close();

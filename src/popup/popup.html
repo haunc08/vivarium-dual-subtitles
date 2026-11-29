@@ -36,12 +36,10 @@
       <summary>Find subtitles</summary>
       <div id="keyGate">
         <label class="stack">Wyzie Subs API key
-          <span class="inline">
-            <input id="newKey" type="password" autocomplete="off" placeholder="Paste your free key" />
-            <button type="button" id="saveKey">Save</button>
-          </span>
+          <input id="newKey" type="password" autocomplete="off" placeholder="Paste your free key" />
         </label>
-        <p class="hint">Needed to search online. <a href="https://sub.wyzie.io/redeem" target="_blank" rel="noopener">Get a free key</a></p>
+        <button type="button" id="saveKey" class="primary" disabled>Save key</button>
+        <p class="hint"><a href="https://sub.wyzie.io/redeem" target="_blank" rel="noopener">Get a free key</a></p>
       </div>
       <div id="searchForm" hidden>
         <div class="grid3">
@@ -49,7 +47,7 @@
           <label>Season<input id="ctxSeason" inputmode="numeric" /></label>
           <label>Episode<input id="ctxEpisode" inputmode="numeric" /></label>
         </div>
-        <button type="button" id="wyzieSearch" class="primary">Search</button>
+        <button type="button" id="wyzieSearch" class="primary" disabled>Search</button>
       </div>
       <div class="divider"><span>or</span></div>
       <button type="button" id="loadFile" class="wide">Load a subtitle file…</button>
@@ -127,10 +125,6 @@
           <input id="wyzieKey" type="password" autocomplete="off" placeholder="not set" />
           <button type="button" id="clearKey" title="Remove key">✕</button>
         </span>
-      </div>
-      <div class="row">
-        <label for="captureNetwork">Detect page subtitles</label>
-        <input type="checkbox" id="captureNetwork" />
       </div>
       <div class="row">
         <label for="embeddedPlayers">Embedded (iframe) players</label>

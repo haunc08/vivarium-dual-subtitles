@@ -37,7 +37,8 @@
   async function getSettings() {
     try {
       const got = await chrome.storage.sync.get(DEFAULTS);
-      return Object.assign({}, DEFAULTS, got, { mode: 'auto' });
+      // mode is always auto; page-subtitle detection is always on (no longer user-facing).
+      return Object.assign({}, DEFAULTS, got, { mode: 'auto', captureNetwork: true });
     } catch (_) {
       return Object.assign({}, DEFAULTS);
     }

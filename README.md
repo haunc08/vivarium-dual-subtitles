@@ -87,8 +87,7 @@ The second line is chosen in this order (the popup shows which one is in use):
 | `v3.sg.media-imdb.com` | find an IMDb id from the title when the page doesn't expose one |
 | `<all_urls>` *(optional)* | only requested if you enable embedded (iframe) players |
 
-The network hook only reads responses; it never changes requests. Turning off **Advanced → Detect page
-subtitles** unregisters it completely (from the next page load).
+The network hook only reads responses; it never changes requests.
 
 ## Development
 
