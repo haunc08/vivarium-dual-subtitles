@@ -209,6 +209,13 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   check(translateCalls > 0, 'translation requests went through the background (' + translateCalls + ' calls)');
   await page.screenshot({ path: path.join(OUT, '2-translate.png') });
 
+  // 3-) Pausing keeps the second line even when the site hides its own subtitle while paused.
+  await page.evaluate(() => { document.getElementById('v').pause(); document.querySelector('[data-cue]').style.display = 'none'; });
+  await page.waitForTimeout(1200);
+  const pausedTr = await overlayText(page);
+  check(!!pausedTr && /^\[vi\] English line/.test(pausedTr), 'second line stays visible while paused: ' + JSON.stringify(pausedTr));
+  await page.evaluate(() => { document.querySelector('[data-cue]').style.display = ''; document.getElementById('v').play(); });
+
   // 3a) A manual pick is dropped when a new subtitle in the chosen language shows up.
   await ext({ type: 'vds:select', secondaryId: 'translate', tabId: tabId1 });
   await ext({ type: 'vds:add-tracks', tabId: tabId1, tracks: [{ url: 'http://localhost/extra.vi.srt', lang: 'vi', label: 'Extra vi', source: 'remote' }] });
