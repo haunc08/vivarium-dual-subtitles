@@ -234,3 +234,6 @@ button.wide { width: 100%; }
 
 #timingCard.disabled .btns { opacity: .45; pointer-events: none; }
 #timingCard.disabled .mono { color: var(--muted); }
+
+summary .mono { margin-left: auto; margin-right: 8px; font-weight: 400; }
+#timingCard > summary::after { margin-left: 0; }

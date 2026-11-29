@@ -240,9 +240,15 @@
     }
   }
 
+  let lastTranslating = null;
   function renderTiming() {
     const r = (state && state.resolved) || {};
     const translating = r.mode === 'translate';
+    // Collapse when timing is synced with the player; expand again when a real track is used.
+    if (translating !== lastTranslating) {
+      lastTranslating = translating;
+      $('timingCard').open = !translating;
+    }
     $('timingCard').classList.toggle('disabled', translating);
     $('timingHint').hidden = !translating;
     $('keysHint').hidden = translating;

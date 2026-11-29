@@ -314,6 +314,11 @@ async function waitFor(fn, timeout = 15000, every = 200) {
   await popup.waitForSelector('#tracks li', { state: 'attached' });
   await popup.waitForTimeout(300);
   check(!(await popup.$eval('#tracksCard', (d) => d.open)), 'Tracks section is collapsed by default');
+  check(await popup.$eval('#timingCard', (d) => d.open), 'Timing is expanded while a real track is used');
+  await ext({ type: 'vds:select', secondaryId: 'translate', tabId: st2 });
+  const timingClosed = await waitFor(() => popup.$eval('#timingCard', (d) => !d.open && /synced/.test(d.querySelector('summary').textContent)), 4000);
+  check(timingClosed, 'Timing collapses (and shows "synced") while translating');
+  await ext({ type: 'vds:select', secondaryId: null, tabId: st2 });
   check(!(await popup.$eval('#findCard', (d) => d.open)), 'Find subtitles is collapsed when the page already has a track in the language');
   const items = await popup.$$eval('#tracks li', (lis) => lis.map((l) => l.textContent.trim()));
   check(items.some((t) => /日本語/.test(t)), 'popup lists detected tracks: ' + items.length + ' items');
