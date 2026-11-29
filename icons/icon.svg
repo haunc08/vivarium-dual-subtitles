@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="#111214"/>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#8bc34a" stroke-width="6"/>
-  <rect x="30" y="50" width="68" height="16" rx="8" fill="#ffe066"/>
-  <rect x="20" y="76" width="88" height="16" rx="8" fill="#ffffff"/>
-  <path d="M84 22c-14 2-22 12-20 24 12 0 22-8 20-24z" fill="#8bc34a"/>
+  <rect width="128" height="128" rx="28" fill="#111214"/>
+  <!-- two subtitle lines, equal width, centered -->
+  <rect x="20" y="44" width="88" height="16" rx="8" fill="#ffe066"/>
+  <rect x="20" y="68" width="88" height="16" rx="8" fill="#ffffff"/>
+  <!-- leaf overlaid in the center, with a dark cut-out outline -->
+  <g transform="translate(64 64) rotate(45) scale(1.35)">
+    <path d="M0 -24C16 -12 16 12 0 24C-16 12 -16 -12 0 -24Z" fill="#8bc34a" stroke="#111214" stroke-width="6" paint-order="stroke"/>
+    <path d="M0 -14V16" stroke="#111214" stroke-width="3" stroke-linecap="round"/>
+  </g>
 </svg>
